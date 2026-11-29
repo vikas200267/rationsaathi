@@ -1,32 +1,32 @@
 @font-face {
   font-family: Manrope;
-  src: url('/assets/sans.woff2') format('woff2');
+  src: url('./assets/sans.woff2') format('woff2');
   font-weight: 400 800;
   font-display: swap;
 }
 @font-face {
   font-family: Fraunces;
-  src: url('/assets/serif.woff2') format('woff2');
+  src: url('./assets/serif.woff2') format('woff2');
   font-weight: 500;
   font-display: swap;
 }
 @font-face {
   font-family: Fraunces;
-  src: url('/assets/serif-italic.woff2') format('woff2');
+  src: url('./assets/serif-italic.woff2') format('woff2');
   font-weight: 500;
   font-style: italic;
   font-display: swap;
 }
 @font-face {
   font-family: 'Noto Devanagari';
-  src: url('/assets/hindi.woff2') format('woff2');
+  src: url('./assets/hindi.woff2') format('woff2');
   font-weight: 400 800;
   font-display: swap;
   unicode-range: U+0900-097F, U+1CD0-1CFF, U+200C-200D, U+20B9, U+25CC, U+A8E0-A8FF;
 }
 @font-face {
   font-family: Symbols;
-  src: url('/assets/icons.woff2') format('woff2');
+  src: url('./assets/icons.woff2') format('woff2');
   font-display: block;
 }
 :root {
