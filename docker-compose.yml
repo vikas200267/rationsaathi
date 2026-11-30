@@ -1,10 +1,18 @@
 services:
   app:
     build: .
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     ports:
       - "${APP_PORT:-3000}:3000"
+    volumes:
+      - complaints:/app/data/runtime
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      test: ["CMD", "node", "-e", "Promise.all([fetch('http://127.0.0.1:3000/api/health'), fetch('http://127.0.0.1:3000/')]).then(async ([api, page]) => { if (!api.ok || !page.ok || !(await page.text()).includes('Voice complaint desk')) process.exit(1) }).catch(() => process.exit(1))"]
       interval: 5s
       timeout: 3s
       retries: 6
+volumes:
+  complaints:

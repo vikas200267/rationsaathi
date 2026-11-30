@@ -1,0 +1,13 @@
+{
+  "description": "Fictional demonstration records. Quantities are invented for this prototype and must never be interpreted as government ration entitlements.",
+  "records": [
+    { "state": "Karnataka", "district": "Bengaluru Urban", "card": "PHH", "commodity": "rice", "demoKg": 5, "demonstration": true },
+    { "state": "Karnataka", "district": "Bengaluru Urban", "card": "PHH", "commodity": "wheat", "demoKg": 4, "demonstration": true },
+    { "state": "Karnataka", "district": "Bengaluru Urban", "card": "AAY", "commodity": "rice", "demoKg": 8, "demonstration": true },
+    { "state": "Karnataka", "district": "Mysuru", "card": "PHH", "commodity": "rice", "demoKg": 6, "demonstration": true },
+    { "state": "Tamil Nadu", "district": "Chennai", "card": "PHH", "commodity": "rice", "demoKg": 6, "demonstration": true },
+    { "state": "Telangana", "district": "Hyderabad", "card": "PHH", "commodity": "rice", "demoKg": 4, "demonstration": true },
+    { "state": "Uttar Pradesh", "district": "Lucknow", "card": "PHH", "commodity": "rice", "demoKg": 5, "demonstration": true },
+    { "state": "Uttar Pradesh", "district": "Lucknow", "card": "PHH", "commodity": "wheat", "demoKg": 6, "demonstration": true }
+  ]
+}

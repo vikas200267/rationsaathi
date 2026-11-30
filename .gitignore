@@ -1,4 +1,16 @@
-.env
+.env*
+!.env.example
+.npmrc
+*.pem
+*.key
+*.pfx
+*.p12
+*.log
 node_modules/
+dist/
+data/runtime/
 output/
 tmp/
+coverage/
+playwright-report/
+test-results/

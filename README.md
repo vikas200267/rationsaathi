@@ -1,37 +1,87 @@
 # RationSaathi
 
-RationSaathi is a Hindi and English guide to India's public distribution system. It helps NFSA cardholders check their monthly foodgrain entitlement, prepare for a shop visit, use ration portability and find official help.
+RationSaathi helps Indian Public Distribution System (PDS) beneficiaries prepare a demonstration complaint when they receive less foodgrain than expected. It is designed for elderly users, rural households, and people who prefer speaking to filling out a form.
 
-## Start the app
+**Hackathon theme** — Public Infrastructure and Civic Services.
 
-Install Docker with Compose, then run this in the repository root:
+## Run with Docker
+
+From the repository root, run:
 
 ```sh
 docker compose up --build
 ```
 
-Open [http://localhost:3000](http://localhost:3000). The app starts without a `.env` file, API keys, accounts or an npm install. Initial builds pull the Node base image. Set `APP_PORT` in your shell or copy `.env.example` if you need a different host port.
+Open [http://localhost:3000](http://localhost:3000). Express binds to `0.0.0.0:3000` in the container and serves both the React UI and its API. The default host port is `3000`. No `.env`, API keys, or cloud account are required. `.env.example` documents the optional host port and standalone settings.
 
-You can also use Node.js 22 or later. Run `npm start`, then visit the same address. Run `npm test` to check the calculation and question routing.
+The first build downloads the pinned Node 24 image and packages from the npm lockfile. The container runs as the unprivileged `node` user. Its named Docker volume stores demo complaints and survives `docker compose down`.
 
-## Try the prototype
+## Try one complete call
 
-1. Type **Can I collect in another state?** or choose it under Common questions. The answer cites the official ration portability FAQ.
-2. Switch to **हिन्दी** to read the same guidance in Hindi.
-3. In the entitlement calculator, set the PHH household to four listed members. The result is **20 kg** per month. Change the category to AAY to see the fixed **35 kg** household amount.
-4. Save an answer, then open **Saved answers**. Reload to see it persist in this browser.
+1. Tap the microphone, grant access, wait for the welcome to finish, and say **English**. If speech is unavailable, choose **Try guided demo** for the same steps with labelled sample replies, or **Type replies** to supply your own answers.
+2. Say **I got only three kilos of rice, but I expected five.** Confirm the readback with **yes**.
+3. Answer **Karnataka**, **Bengaluru Urban** (or **Bangalore**), and **PHH**, one question at a time.
+4. The fictional lookup shows **5 kg**. The reported **3 kg** gives a demo shortage of **2 kg**. Say **yes** to prepare the complaint and hear the summary.
+5. Say **Actually, I received two kilos**. The assistant reads the corrected **3 kg** shortage. To revisit a field you can also say **change the district** or **go back**.
+6. Say **save the complaint** or **yes** after the final review. The app saves one demo complaint and reads a reference such as **DEMO-1042**. Say **repeat** to hear it again or **end call** to finish.
 
-The microphone uses browser speech recognition. It needs browser support, permission and a secure origin such as localhost or HTTPS. Your browser may send speech to its own recognition service. Review the transcript before asking. **Read aloud** uses voices available to the browser. The same answers can be reached by typing or choosing a question.
+## Browser speech and verification
 
-## Prototype scope
+Speech input needs a browser with Web Speech recognition, microphone permission, and HTTPS or localhost. RationSaathi prefers an installed on-device recognition pack when the browser exposes one. Other browsers may send audio to their speech service. Read-aloud needs an available voice for the selected language. Check the native language buttons to select English (`en-IN`), Kannada (`kn-IN`), Hindi (`hi-IN`), Tamil (`ta-IN`), or Telugu (`te-IN`).
 
-A local, rule-based guide matches questions to seven bilingual topics. There is no model, external API or database. It estimates national NFSA foodgrain amounts and links readers to official sources for allocations, applications and complaints. The app does not look up individual cards, locations, balances or shop stock. It stores the chosen language and topic IDs for explicitly saved answers on the device. Please keep personal identifiers and OTPs out of questions.
+The assistant pauses capture during read-aloud, asks only for missing details, and offers a slower retry after two recognition failures. The guided demo and typed replies use the same state machine, lookup, and confirmation rules.
 
-- [National foodgrain entitlements](https://dfpd.gov.in/pradhan-mantri-garib-kalyan-anna-yojana/en)
-- [Ration portability FAQ](https://dfpd.gov.in/faqs/en)
-- [State application portals](https://nfsa.gov.in/portal/appl/)
-- [Mera Ration 2.0 FAQ](https://nfsa.gov.in/doc/FAQ_for_Mera_Ration_2.pdf)
-- [NFSA directory for Delhi](https://www.nfsa.gov.in/State/DL)
-- [State grievance portals](https://www.nfsa.gov.in/portal/State_UT_Online_Grievance_AA)
+- **Verified in Chrome** — Native recognition accepted prerecorded test audio supplied as a media track. The full session included a quantity correction, explicit save, and native read-aloud of the saved reference.
+- **Capture checks in Chrome and Edge** — The recognizers opened an automated virtual microphone. That route produced no usable transcript in the test environment.
+- **Still unverified** — A person speaking into a physical microphone, and native read-aloud or recognition for the four regional languages on devices with the corresponding voices and language support. Automated tests cover their localized conversation and parsing.
 
-The bundled typefaces and icons ship with their licenses in [public/assets](public/assets). The grain photograph-style image was generated for this prototype.
+## Stack and architecture
+
+React and TypeScript power the UI. Vite builds its assets, and Node.js and Express serve the production page and API from one origin. The conversation uses local rules and requires no external AI model.
+
+| Path | Responsibility |
+| --- | --- |
+| `src/components/` | Call controls, subtitles, guided and typed replies, and complaint summary |
+| `src/conversation/` | Conversation state machine, phrase parsing, and localized prompts |
+| `src/hooks/useCall.ts`, `src/voice.ts` | Turn coordination and native browser speech adapters |
+| `shared/domain.ts` | Shared models and validation |
+| `server/` | Express API, idempotent saves, receipt lookup, and atomic JSON writes |
+| `data/entitlements.json` | Fictional entitlement rules |
+| `public/assets/` | Locally served typefaces and icons with their licenses |
+
+### Demonstration records and API
+
+Each record matches a state, district, ration-card category, and commodity. The catalog includes Karnataka, Tamil Nadu, Telangana, and Uttar Pradesh. The Karnataka–Bengaluru Urban–PHH rice record is set to **5 kg** so the demo has a repeatable scenario. All amounts are invented and must never be used as official entitlement figures.
+
+- `GET /api/health` checks API readiness.
+- `GET /api/entitlements` takes the selection in query parameters and returns a matching fictional record.
+- `POST /api/complaints` accepts a structured draft, explicit final confirmation, and a client-generated request ID. The server recomputes the shortage. A retry with the same ID and draft returns the original reference.
+- `GET /api/complaints/receipt` takes the same 32-character hexadecimal ID in the `X-Demo-Receipt` header. It returns the saved reference and demo flags. A display reference such as `DEMO-1042` cannot serve as a lookup ID.
+
+### Privacy, limitations, and future integration
+
+Drafts and replies are kept in the client for the current call. The server does not receive recordings or raw transcripts. Obvious personal identifiers are rejected from replies, and the app never asks for a name, Aadhaar number, full ration-card number, phone number, or address. Keep identifiers out of the microphone and typed fields because the browser may process speech separately.
+
+Complaints stay in `data/runtime/complaints.json` locally or in the Compose volume. This prototype is intended for a trusted demo environment. It has no user accounts or abuse controls. The JSON store supports one backend process. The rule-based parser recognizes a bounded set of phrases and can ask callers to rephrase.
+
+A future government integration would require an authorized PDS partner, an approved source for official entitlement rules, consent and retention controls, and a tested government grievance API or sandbox. The prototype never files an official complaint.
+
+## Develop and test
+
+For local development with Node.js 22.18 or later:
+
+```sh
+npm ci
+npm run dev
+```
+
+Vite runs at [localhost:5173](http://localhost:5173) and proxies API requests to Express on port `3001`. For a standalone production run, execute `npm run build` and then `npm start`. Open [localhost:3000](http://localhost:3000).
+
+```sh
+npm run typecheck
+npm test
+npm run build
+docker compose config --quiet
+```
+
+The tests cover the end-to-end conversation, unsupported language selection, mixed-language replies, invalid and empty input, speech failure recovery, missing rules, correction and confirmation, and receipt retrieval over real HTTP. For a clean container check, run `docker compose build --no-cache` followed by `docker compose up --build`, then open the page on port 3000 and walk through the guided demo.
