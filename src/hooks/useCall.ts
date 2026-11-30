@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Complaint, DemoRecord, Language } from '../../shared/domain.ts';
+import { isRecord, parseComplaint, parseDemoRecord } from '../../shared/domain.ts';
+import type { Language } from '../../shared/domain.ts';
 import { begin, chooseLanguage, end, failed, hear, initialCall, lookupComplete, promptText, repeat,
   resume, saveComplete, speechFailure } from '../conversation/machine.ts';
 import type { Call, InputSource } from '../conversation/machine.ts';
-import { command } from '../conversation/parse.ts';
+import { command } from '../conversation/intents.ts';
 import { speechCopy } from '../conversation/speech-copy.ts';
 import { Voice } from '../voice.ts';
 import type { CaptureIssue, SpeechIssue } from '../voice.ts';
@@ -21,17 +22,26 @@ async function execute(effect: NonNullable<Call['effect']>) {
   if (effect.kind === 'lookup') {
     const query = new URLSearchParams(effect.selection);
     const response = await fetch('/api/entitlements?' + query, { signal });
-    if (response.status === 404) return { kind: 'lookup' as const, record: null };
-    if (!response.ok) throw new Error('Entitlement lookup failed');
-    return { kind: 'lookup' as const, record: await response.json() as DemoRecord };
+    const payload: unknown = await response.json();
+    if (response.status === 404 && isRecord(payload) && payload.error === 'NO_DEMO_RECORD') {
+      return { kind: 'lookup' as const, record: null };
+    }
+    const record = response.ok ? parseDemoRecord(payload) : null;
+    if (!record || Object.entries(effect.selection).some(([key, value]) => record[key as keyof typeof effect.selection] !== value)) {
+      throw new Error('Entitlement lookup failed');
+    }
+    return { kind: 'lookup' as const, record };
   }
   const response = await fetch('/api/complaints', {
     method: 'POST', signal,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(effect.request),
   });
-  if (!response.ok) throw new Error('Complaint save failed');
-  return { kind: 'save' as const, complaint: await response.json() as Complaint };
+  const complaint = response.ok ? parseComplaint(await response.json()) : null;
+  if (!complaint || Object.entries(effect.request.draft).some(([key, value]) => complaint[key as keyof typeof effect.request.draft] !== value)) {
+    throw new Error('Complaint save failed');
+  }
+  return { kind: 'save' as const, complaint };
 }
 
 export function useCall() {
@@ -44,6 +54,7 @@ export function useCall() {
   const device = useRef(new Voice());
   const microphoneMuted = useRef(false);
   const voiceMode = useRef(false);
+  const fallbackReadback = useRef(false);
   const autoCapture = useRef(false);
   const captureTimer = useRef<number | undefined>(undefined);
   const requestedReadback = useRef(false);
@@ -137,7 +148,7 @@ export function useCall() {
         }
       };
 
-      const shouldSpeak = voiceMode.current || requestedReadback.current;
+      const shouldSpeak = voiceMode.current || fallbackReadback.current || requestedReadback.current;
       requestedReadback.current = false;
       if (!shouldSpeak) return;
       const prompt = unavailable ? speechCopy[call.language][unavailable] : promptText(call, true);
@@ -158,6 +169,7 @@ export function useCall() {
     if (!['idle', 'ended'].includes(state.current.phase)) return;
     if (voice) device.current.unlock();
     voiceMode.current = voice;
+    fallbackReadback.current = false;
     autoCapture.current = voice;
     microphoneMuted.current = false;
     setMuted(false);
@@ -200,6 +212,7 @@ export function useCall() {
       setMuted(false);
     }
     voiceMode.current = true;
+    fallbackReadback.current = false;
     autoCapture.current = true;
     device.current.unlock();
     setNotice('');
@@ -226,7 +239,8 @@ export function useCall() {
     commit(repeat(state.current));
   }
 
-  function useFallback() {
+  function useFallback(keepReadback = false) {
+    fallbackReadback.current = keepReadback && (voiceMode.current || fallbackReadback.current);
     voiceMode.current = false;
     autoCapture.current = false;
     window.clearTimeout(captureTimer.current);

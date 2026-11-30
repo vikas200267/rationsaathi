@@ -86,3 +86,22 @@ export function parseDraft(value: unknown): Draft | null {
     || !isQuantity(claimedKg, 0.01) || receivedKg >= claimedKg) return null;
   return { ...selection, category, receivedKg, claimedKg };
 }
+
+export function parseDemoRecord(value: unknown): DemoRecord | null {
+  const selection = parseSelection(value);
+  if (!selection || !isRecord(value) || value.demonstration !== true || !isQuantity(value.demoKg, 0.01)) return null;
+  return { ...selection, demonstration: true, demoKg: value.demoKg };
+}
+
+export function parseComplaint(value: unknown): Complaint | null {
+  const draft = parseDraft(value);
+  if (!draft || !isRecord(value)) return null;
+  const { reference, createdAt, demoKg, shortageKg } = value;
+  if (value.confirmed !== true || value.demonstration !== true || value.submittedToGovernment !== false
+    || typeof reference !== 'string' || !/^DEMO-[0-9]+$/.test(reference)
+    || typeof createdAt !== 'string' || Number.isNaN(Date.parse(createdAt))
+    || !isQuantity(demoKg, 0.01) || !isQuantity(shortageKg, 0.01)
+    || shortageKg !== shortage(demoKg, draft.receivedKg)) return null;
+  return { ...draft, confirmed: true, demonstration: true, submittedToGovernment: false,
+    reference, createdAt, demoKg, shortageKg };
+}

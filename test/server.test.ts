@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtemp, readFile, rm, rmdir } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, rmdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -27,11 +27,19 @@ test('validates and serializes demo complaints, with idempotent retries', async 
   });
   const selection = { state: 'Karnataka', district: 'Bengaluru Urban', card: 'PHH', commodity: 'rice' };
   const draft = { ...selection, category: 'shortage', receivedKg: 2, claimedKg: 5 };
-  const requestId = '1'.repeat(32);
+  const requestId = 'ab12'.repeat(8);
   const request = { requestId, confirmed: true, draft };
 
   const health = await fetch(base + '/api/health');
+  assert.equal(health.status, 200);
+  assert.equal(health.headers.get('Cache-Control'), 'no-store');
   assert.deepEqual(await health.json(), { status: 'ok', demonstration: true });
+  const healthAlias = await fetch(base + '/health');
+  assert.equal(healthAlias.status, 200);
+  assert.deepEqual(await healthAlias.json(), { status: 'ok', demonstration: true });
+  const missing = await fetch(base + '/api/unknown');
+  assert.equal(missing.status, 404);
+  assert.deepEqual(await missing.json(), { error: 'NOT_FOUND' });
   assert.equal((await lookup({ ...selection, district: 'Unknown' })).status, 400);
   assert.equal((await lookup({ state: 'Tamil Nadu', district: 'Chennai', card: 'AAY', commodity: 'rice' })).status, 404);
   const response = await lookup(selection);
@@ -48,6 +56,18 @@ test('validates and serializes demo complaints, with idempotent retries', async 
   assert.equal((await submit({ ...request, draft: { ...draft, claimedKg: 101 } })).status, 400);
   assert.equal((await submit({ ...request, draft: { ...draft, receivedKg: '2' } })).status, 400);
   assert.equal((await submit({ ...request, draft: { ...draft, receivedKg: 5, claimedKg: 6 } })).status, 422);
+  const badBodies = [
+    ['application/json', '{', 400, 'INVALID_JSON'],
+    ['application/json', JSON.stringify({ padding: 'x'.repeat(8192) }), 413, 'PAYLOAD_TOO_LARGE'],
+    ['application/json; charset=latin1', '{}', 415, 'UNSUPPORTED_MEDIA_TYPE'],
+    ['text/plain', '{}', 415, 'UNSUPPORTED_MEDIA_TYPE'],
+  ] as const;
+  for (const [type, body, status, error] of badBodies) {
+    const bad = await fetch(base + '/api/complaints', { method: 'POST', body, headers: { 'Content-Type': type } });
+    assert.equal(bad.status, status, type);
+    assert.deepEqual(await bad.json(), { error });
+  }
+  assert.equal((await fetch(base + '/api/complaints/receipt')).status, 400);
   assert.equal((await receipt('DEMO-1042')).status, 400);
   assert.equal((await receipt(requestId)).status, 404);
   assert.deepEqual(JSON.parse(await readFile(path, 'utf8')), []);
@@ -60,15 +80,22 @@ test('validates and serializes demo complaints, with idempotent retries', async 
   assert.equal(a.shortageKg, 3);
   assert.equal(a.submittedToGovernment, false);
 
-  const savedReceipt = await receipt(requestId);
+  const savedReceipt = await receipt(requestId.toUpperCase());
   assert.equal(savedReceipt.status, 200);
   assert.equal(savedReceipt.headers.get('Cache-Control'), 'no-store');
   assert.deepEqual(await savedReceipt.json(), {
     reference: a.reference, demonstration: true, submittedToGovernment: false,
   });
-  const retried = await submit(request);
+  const retried = await submit({ ...request, requestId: requestId.toUpperCase() });
   assert.equal(retried.status, 200);
   assert.equal((await retried.json()).reference, a.reference);
   assert.equal((await submit({ ...request, draft: { ...draft, receivedKg: 1 } })).status, 409);
+  const rows = JSON.parse(await readFile(path, 'utf8'));
+  assert.equal(rows.length, 2);
+  const oldRow = rows.find((row: { requestId: string }) => row.requestId === requestId);
+  oldRow.requestId = requestId.toUpperCase();
+  await writeFile(path, JSON.stringify(rows));
+  assert.equal((await receipt(requestId)).status, 200);
+  assert.equal((await submit(request)).status, 200);
   assert.equal(JSON.parse(await readFile(path, 'utf8')).length, 2);
 });

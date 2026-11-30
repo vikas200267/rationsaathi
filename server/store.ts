@@ -32,7 +32,7 @@ export class ComplaintStore {
   }
 
   async receipt(requestId: string) {
-    const saved = (await this.read()).find(row => row.requestId === requestId);
+    const saved = (await this.read()).find(row => row.requestId.toLowerCase() === requestId);
     if (!saved) return null;
     const { reference, demonstration, submittedToGovernment } = saved.complaint;
     return { reference, demonstration, submittedToGovernment };
@@ -47,7 +47,7 @@ export class ComplaintStore {
 
   private async append(request: SaveRequest, record: DemoRecord): Promise<SaveResult> {
     const rows = await this.read();
-    const previous = rows.find(row => row.requestId === request.requestId);
+    const previous = rows.find(row => row.requestId.toLowerCase() === request.requestId);
     if (previous) {
       const { state, district, card, commodity, category, receivedKg, claimedKg } = previous.complaint;
       const original = { state, district, card, commodity, category, receivedKg, claimedKg };

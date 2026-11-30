@@ -81,13 +81,15 @@ export function TypedReply({ submit, disabled }: { submit: (text: string) => voi
     setReply('');
   }
   return <form className="typed-form" onSubmit={send} aria-label="Typed reply">
-    <label htmlFor="typed-reply">Type a reply</label>
+    <label htmlFor="typed-reply">Type or dictate a reply</label>
     <div>
-      <input id="typed-reply" autoComplete="off" maxLength={240} placeholder="Enter what you would say…" value={reply}
+      <input id="typed-reply" aria-describedby="typed-reply-help" autoComplete="off" maxLength={240}
+        placeholder="Enter what you would say…" value={reply}
         disabled={disabled} onChange={event => setReply(event.target.value)} />
       <button type="submit" disabled={disabled || !reply.trim()} aria-label="Send typed reply">
         <Icon name="arrow_forward" />
       </button>
     </div>
+    <p id="typed-reply-help" className="microphone-note">You can use your device’s dictation here, including Wispr Flow if installed. Check the text before sending it.</p>
   </form>;
 }

@@ -2,8 +2,10 @@ import { districts, isQuantity, parseDraft, shortage } from '../../shared/domain
 import type { Card, Complaint, DemoRecord, Draft, Incident, Language, SaveRequest, Selection, StateName } from '../../shared/domain.ts';
 import { copy, fill } from './copy.ts';
 import type { MessageKey } from './copy.ts';
-import { command, hasPrivateDetails, readAmendment, readAmount, readCard, readCommodity, readDistrict,
-  readIncident, readIncidentParts, readLanguage, readState, requestedRevision, wantsCorrection } from './parse.ts';
+import { command } from './intents.ts';
+import { hasPrivateDetails, readAmendment, readAmount, readCard, readCommodity, readDistrict,
+  readIncident, readIncidentParts, readLanguage, readState, requestedRevision, requestedLanguage, localizeLocation,
+  wantsCorrection } from './parse.ts';
 import type { IncidentField, IncidentParts, RevisionField } from './parse.ts';
 import { speechCopy } from './speech-copy.ts';
 import type { VoiceCopyKey } from './speech-copy.ts';
@@ -97,6 +99,9 @@ export function promptText(call: Call, aloud = false) {
   const values = { ...call.values };
   if (typeof values.grain === 'string' && (values.grain === 'rice' || values.grain === 'wheat')) {
     values.grain = copy[call.language][values.grain];
+  }
+  for (const field of ['state', 'district']) {
+    if (typeof values[field] === 'string') values[field] = localizeLocation(values[field], call.language);
   }
   if (aloud && typeof values.card === 'string') values.card = values.card.split('').join(' ');
   if (aloud && typeof values.reference === 'string') {
@@ -315,11 +320,18 @@ export function hear(call: Call, spoken: string, inputSource: InputSource = 'typ
     return speechFailure({ ...call, heard: undefined }, 'privateInput');
   }
   const next = { ...call, heard: text.slice(0, 240), inputSource };
+  const language = requestedLanguage(text);
+  if (language && call.phase !== 'language') return chooseLanguage(next, language);
   const field = requestedRevision(text);
   switch (call.phase) {
     case 'language': {
       const language = readLanguage(text);
-      return language ? chooseLanguage(next, language) : clarify(next, 'language', 'welcome');
+      if (language) return chooseLanguage(next, language);
+      const incident = readIncidentParts(text);
+      if (incident.commodity && (incident.receivedKg !== undefined || incident.claimedKg !== undefined)) {
+        return collectIncident(next, text);
+      }
+      return clarify(next, 'language', 'welcome');
     }
     case 'incident': {
       return collectIncident(next, text);

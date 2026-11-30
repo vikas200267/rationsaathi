@@ -35,7 +35,7 @@ export default function App() {
       setKeyboard(true);
       return;
     }
-    if (!keyboard) session.useFallback();
+    if (!keyboard) session.useFallback(true);
     setKeyboard(previous => !previous);
   };
 

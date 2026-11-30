@@ -244,3 +244,87 @@ test('redacts identifiers without disturbing the current question', () => {
   assert.equal(next.phase, 'confirmIncident');
   assert.equal(next.incident?.receivedKg, 3);
 });
+
+test('complete calls accept conversational reports, corrections and commands in each supported language', () => {
+  const scenarios = [
+    ['Please use English', 'Five kilos of rice were due, but the shop handed me three kilos', 'Those details are right.',
+      'The shop is in Karnataka', 'It is in Bangalore Urban', 'We have a priority household card',
+      'Could you write up a demo complaint for me?', 'Actually they gave me two and a half kilos',
+      'Please go ahead and save my complaint now', 'Could I hear the reference again, please?'],
+    ['हिन्दी में बात करें', 'दुकानदार ने बस तीन किलो चावल दिया, पाँच किलो मेरा हक़ था', 'बिल्कुल सही',
+      'दुकान कर्नाटक में है', 'दुकान बेंगलुरू जिले में है', 'हमारा कार्ड पी एच एच है',
+      'मेरी डेमो शिकायत तैयार कर दीजिए', 'असल में मुझे ढाई किलो ही दिया', 'कृपया मेरी शिकायत सहेज दीजिए',
+      'कृपया संदर्भ नंबर दोबारा बताइए'],
+    ['ಕನ್ನಡ', 'ಐದು ಕಿಲೋ ಅಕ್ಕಿ ಸಿಗಬೇಕಿತ್ತು, ಅಂಗಡಿಯವರು ಕೇವಲ ಮೂರು ಕಿಲೋ ಕೊಟ್ಟರು', 'ಅದು ಸರಿ',
+      'ಅಂಗಡಿ ಕರ್ನಾಟಕದಲ್ಲಿ ಇದೆ', 'ಅಂಗಡಿ ಬೆಂಗಳೂರಿನಲ್ಲಿ ಇದೆ', 'ನನ್ನದು ಪಿ ಎಚ್ ಎಚ್',
+      'ನನ್ನ ದೂರನ್ನು ಸಿದ್ಧಪಡಿಸಿ', 'ವಾಸ್ತವವಾಗಿ ಎರಡೂವರೆ ಕಿಲೋ ಕೊಟ್ಟರು', 'ದಯವಿಟ್ಟು ನನ್ನ ದೂರನ್ನು ಉಳಿಸಿಬಿಡಿ',
+      'ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ ಮತ್ತೊಮ್ಮೆ ಹೇಳಿ'],
+    ['தமிழ்', 'வர வேண்டியது ஐந்து கிலோ அரிசி, கடையில் மூணு கிலோ மட்டும் கொடுத்தாங்க', 'அது சரி',
+      'கடை கர்நாடகாவில் உள்ளது', 'கடை பெங்களூரில் உள்ளது', 'எங்கள் அட்டை பி எச் எச்',
+      'என் புகாரைத் தயார் செய்யுங்கள்', 'உண்மையில் ரெண்டரை கிலோ கொடுத்தாங்க', 'தயவுசெய்து என் புகாரைச் சேமியுங்கள்',
+      'குறிப்பு எண் மீண்டும் சொல்லுங்கள்'],
+    ['తెలుగు', 'ఐదు కిలోలు రావాల్సింది కానీ బియ్యం మూడు కిలోలు ఇచ్చారు', 'అది సరైనది',
+      'దుకాణం కర్ణాటకలో ఉంది', 'దుకాణం బెంగళూరులో ఉంది', 'మా కార్డు పి హెచ్ హెచ్',
+      'నా ఫిర్యాదును సిద్ధం చేయండి', 'నిజానికి రెండున్నర కిలోలు ఇచ్చారు', 'దయచేసి నా ఫిర్యాదును సేవ్ చెయ్యండి',
+      'సూచన సంఖ్య మరోసారి చెప్పండి'],
+  ];
+  for (const [language, report, confirm, state, district, card, prepare, correction, saveReply, repeatReply] of scenarios) {
+    let call = inCall(language, report, confirm, state, district, card);
+    assert.equal(call.effect?.kind, 'lookup', report);
+    call = hear(lookupComplete(call, record), prepare);
+    assert.equal(call.phase, 'review', prepare);
+    call = hear(call, correction);
+    assert.equal(summary(call)?.receivedKg, 2.5, correction);
+    assert.equal(summary(call)?.gap, 2.5);
+    assert.equal(call.effect, undefined);
+    if (call.language !== 'en') assert.doesNotMatch(promptText(call, true), /Bengaluru Urban|Karnataka/);
+    call = hear(call, saveReply);
+    assert.equal(call.effect?.kind, 'save', saveReply);
+    if (call.effect?.kind !== 'save') throw new Error('Expected save');
+    call = saveComplete(call, { ...call.effect.request.draft, demoKg: 5, shortageKg: 2.5,
+      demonstration: true, confirmed: true, reference: 'DEMO-1042',
+      submittedToGovernment: false, createdAt: '2026-11-30T00:00:00Z' });
+    assert.match(promptText(hear(call, repeatReply)), /DEMO-1042/, repeatReply);
+  }
+});
+
+test('interprets comparison phrasing and unsupported or uncertain quantities conservatively', () => {
+  assert.equal(readIncident('I took home two and a half kilos of rice out of five')?.receivedKg, 2.5);
+  assert.equal(readIncident('Five kilos of rice were due and I got three')?.claimedKg, 5);
+  assert.equal(readIncident('I received half a kilo of rice rather than five')?.receivedKg, 0.5);
+  assert.equal(readIncident('No rice at all. I expected five kilos; I got nothing at all')?.receivedKg, 0);
+  assert.equal(readIncident('மூன்று கிலோ அரிசி கிடைக்கவில்லை, ஆனால் ஐந்து கிலோ கிடைக்க வேண்டும்'), null);
+  assert.equal(readIncident('I got minus three kilos of rice but expected five'), null);
+  assert.equal(readIncident('I got around three kilos of rice but expected five'), null);
+  assert.equal(readIncident('I got three pounds of rice but expected five'), null);
+  for (const reply of ['two kilos or three', 'did not receive three kilos', 'approximately two kilos', 'not five kilos', '−3']) {
+    const call = inCall('English', 'Rice', reply);
+    assert.equal(call.focus, 'receivedKg', reply);
+    assert.equal(call.reported?.receivedKg, undefined, reply);
+  }
+
+  const directReport = inCall('The shop gave me only three kilos of rice');
+  assert.equal(directReport.focus, 'claimedKg');
+  const switched = hear(directReport, 'Could we continue in Tamil');
+  assert.equal(switched.language, 'ta');
+  assert.equal(switched.reported?.receivedKg, 3);
+  assert.match(promptText(switched), /எதிர்பார்த்தீர்கள்/);
+  assert.equal(hear(switched, 'ஐந்து கிலோ').phase, 'confirmIncident');
+});
+
+test('uncertain and reported consent never bypass final confirmation', () => {
+  const review = hear(lookupComplete(lookup(), record), 'Could you create a complaint for me');
+  assert.equal(review.phase, 'review');
+  for (const phrase of [
+    'yes?', 'sure', 'yes but wait', 'only save if everything is right', 'please do not save it',
+    'I told him to save my complaint', 'did you save my complaint?', 'what happens if you save it?',
+    'please save it and change the district', 'हाँ लेकिन बाद में सहेजें', 'मेरी शिकायत मत सहेजें',
+    'ದೂರನ್ನು ಉಳಿಸಬೇಡಿ', 'புகாரைச் சேமிக்காதீர்கள்', 'ఫిర్యాదు సేవ్ చేయవద్దు',
+  ]) {
+    assert.equal(hear(review, phrase).effect, undefined, phrase);
+  }
+  assert.equal(hear(review, 'I approve saving this demo complaint').effect?.kind, 'save');
+  assert.equal(hear(review, 'yes complaint save karo').effect?.kind, 'save');
+  assert.equal(hear(review, 'take me back to the previous question').phase, 'prepare');
+  assert.equal(hear(review, 'please pause this call').paused, true);
+});

@@ -3,24 +3,23 @@ import type { ErrorRequestHandler } from 'express';
 import { access, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isQuantity, isRecord, parseDraft, parseSelection, shortage } from '../shared/domain.ts';
+import { isRecord, parseDemoRecord, parseDraft, parseSelection, shortage } from '../shared/domain.ts';
 import type { DemoRecord, Selection } from '../shared/domain.ts';
 import { ComplaintStore } from './store.ts';
 
 const demoFile = new URL('../data/entitlements.json', import.meta.url);
 const display = fileURLToPath(new URL('../dist/', import.meta.url));
 const defaultFile = fileURLToPath(new URL('../data/runtime/complaints.json', import.meta.url));
-const isRequestId = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{32}$/i.test(value);
+const requestKey = (value: unknown) =>
+  typeof value === 'string' && /^[0-9a-f]{32}$/i.test(value) ? value.toLowerCase() : null;
 
 async function readDemoRecords(): Promise<DemoRecord[]> {
   const catalog: unknown = JSON.parse(await readFile(demoFile, 'utf8'));
   if (!isRecord(catalog) || !Array.isArray(catalog.records)) throw new Error('Invalid demo catalog');
   return catalog.records.map((record: unknown) => {
-    const selection = parseSelection(record);
-    if (!selection || !isRecord(record) || record.demonstration !== true || !isQuantity(record.demoKg, 0.01)) {
-      throw new Error('Invalid demo entitlement record');
-    }
-    return { ...selection, demonstration: true, demoKg: record.demoKg };
+    const parsed = parseDemoRecord(record);
+    if (!parsed) throw new Error('Invalid demo entitlement record');
+    return parsed;
   });
 }
 
@@ -53,13 +52,16 @@ export async function createApp(storageFile = defaultFile) {
   });
 
   app.post('/api/complaints', async (request, response) => {
+    if (request.get('Content-Type') && !request.is('application/json')) {
+      return response.status(415).json({ error: 'UNSUPPORTED_MEDIA_TYPE' });
+    }
     const body: unknown = request.body;
     if (!isRecord(body) || body.confirmed !== true) {
       return response.status(400).json({ error: 'CONFIRMATION_REQUIRED' });
     }
     const draft = parseDraft(body.draft);
-    const requestId = body.requestId;
-    if (!draft || !isRequestId(requestId)) {
+    const requestId = requestKey(body.requestId);
+    if (!draft || !requestId) {
       return response.status(400).json({ error: 'INVALID_COMPLAINT' });
     }
     const record = find(draft);
@@ -73,8 +75,8 @@ export async function createApp(storageFile = defaultFile) {
   });
 
   app.get('/api/complaints/receipt', async (request, response) => {
-    const requestId = request.get('X-Demo-Receipt');
-    if (!isRequestId(requestId)) return response.status(400).json({ error: 'INVALID_RECEIPT_ID' });
+    const requestId = requestKey(request.get('X-Demo-Receipt'));
+    if (!requestId) return response.status(400).json({ error: 'INVALID_RECEIPT_ID' });
     const receipt = await store.receipt(requestId);
     if (!receipt) return response.status(404).json({ error: 'RECEIPT_NOT_FOUND' });
     return response.json(receipt);
@@ -85,9 +87,11 @@ export async function createApp(storageFile = defaultFile) {
 
   const handleError: ErrorRequestHandler = (error, _request, response, next) => {
     if (response.headersSent) return next(error);
-    const invalid = error.status === 400 || error.status === 413;
-    if (!invalid) console.error('RationSaathi API error:', error);
-    response.status(invalid ? error.status : 500).json({ error: invalid ? 'INVALID_JSON' : 'SERVER_ERROR' });
+    if (error.status === 400) return response.status(400).json({ error: 'INVALID_JSON' });
+    if (error.status === 413) return response.status(413).json({ error: 'PAYLOAD_TOO_LARGE' });
+    if (error.status === 415) return response.status(415).json({ error: 'UNSUPPORTED_MEDIA_TYPE' });
+    console.error('RationSaathi API error:', error);
+    response.status(500).json({ error: 'SERVER_ERROR' });
   };
   app.use(handleError);
   return app;

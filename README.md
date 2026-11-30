@@ -35,6 +35,12 @@ Speech input needs a browser with Web Speech recognition, microphone permission,
 
 The assistant pauses capture during read-aloud, asks only for missing details, and offers a slower retry after two recognition failures. The guided demo and typed replies use the same state machine, lookup, and confirmation rules.
 
+### Natural replies and dictation
+
+Use your own wording within the ration-shortage workflow. For example, say **Five kilos of rice were due, but the shop handed me three**, **Actually, they gave me two and a half kilos**, or **Could I hear the reference again?** The parser accepts common conversational and mixed-language wording in all five supported languages. It asks again when a quantity or correction is unclear. Saving always requires a clear agreement after the final review. Phrases such as “yes, but wait” keep the draft open.
+
+For device dictation, choose **Type replies**, focus the reply box, use your device’s dictation, and review the text before sending. [Wispr Flow](https://docs.wisprflow.ai/articles/2772472373-what-is-flow) can fill that box if you already have it installed and signed in. It is a separate transcription service that needs internet access. Keep personal identifiers out of dictated replies. The app’s built-in microphone and key-free Docker startup work independently of Wispr Flow.
+
 - **Verified in Chrome** — Native recognition accepted prerecorded test audio supplied as a media track. The full session included a quantity correction, explicit save, and native read-aloud of the saved reference.
 - **Capture checks in Chrome and Edge** — The recognizers opened an automated virtual microphone. That route produced no usable transcript in the test environment.
 - **Still unverified** — A person speaking into a physical microphone, and native read-aloud or recognition for the four regional languages on devices with the corresponding voices and language support. Automated tests cover their localized conversation and parsing.
@@ -88,4 +94,4 @@ npm run build
 docker compose config --quiet
 ```
 
-The 14 automated tests cover the end-to-end conversation, unsupported language selection, mixed-language replies, invalid and empty input, speech failure recovery, missing rules, correction and confirmation, and receipt retrieval over real HTTP. For a clean container check, run `docker compose build --no-cache` followed by `docker compose up --build`, then open the page on port 3000 and walk through the guided demo.
+The automated tests cover end-to-end conversation transcripts in the five supported languages, unsupported language selection, invalid and ambiguous replies, failure recovery, correction and confirmation. HTTP tests exercise all routes, malformed request bodies, case-insensitive request IDs, idempotent retries and receipt retrieval. For a clean container check, run `docker compose build --no-cache` followed by `docker compose up --build`, then open the page on port 3000 and walk through the guided demo.
