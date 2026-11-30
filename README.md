@@ -9,8 +9,8 @@ RationSaathi helps Indian Public Distribution System (PDS) beneficiaries prepare
 With Docker and the Compose plugin running, clone the public repository and start the app:
 
 ```sh
-git clone https://github.com/vikas200267/rationsaathi-round2.git
-cd rationsaathi-round2
+git clone https://github.com/vikas200267/rationsaathi.git
+cd rationsaathi
 docker compose up --build
 ```
 
