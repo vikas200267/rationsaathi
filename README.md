@@ -6,19 +6,23 @@ RationSaathi helps Indian Public Distribution System (PDS) beneficiaries prepare
 
 ## Run with Docker
 
-From the repository root, run:
+With Docker and the Compose plugin running, clone the public repository and start the app:
 
 ```sh
+git clone https://github.com/vikas200267/rationsaathi.git
+cd rationsaathi
 docker compose up --build
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Express binds to `0.0.0.0:3000` in the container and serves both the React UI and its API. The default host port is `3000`. No `.env`, API keys, or cloud account are required. `.env.example` documents the optional host port and standalone settings.
+Open [http://localhost:3000](http://localhost:3000) and look for **Voice complaint desk**. Express binds to `0.0.0.0:3000` in the container and serves both the React UI and its API. No `.env`, API keys, or cloud account are required. `.env.example` documents the optional host port and standalone settings.
 
 The first build downloads the pinned Node 24 image and packages from the npm lockfile. The container runs as the unprivileged `node` user. Its named Docker volume stores demo complaints and survives `docker compose down`.
 
 ## Try one complete call
 
-1. Tap the microphone, grant access, wait for the welcome to finish, and say **English**. If speech is unavailable, choose **Try guided demo** for the same steps with labelled sample replies, or **Type replies** to supply your own answers.
+For a quick walkthrough without microphone setup, choose **Try guided demo**. Its labelled sample replies use the same lookup, correction and save logic. **Type replies** lets you supply your own answers.
+
+1. To use voice, tap the microphone, grant access, wait for the welcome to finish, and say **English**.
 2. Say **I got only three kilos of rice, but I expected five.** Confirm the readback with **yes**.
 3. Answer **Karnataka**, **Bengaluru Urban** (or **Bangalore**), and **PHH**, one question at a time.
 4. The fictional lookup shows **5 kg**. The reported **3 kg** gives a demo shortage of **2 kg**. Say **yes** to prepare the complaint and hear the summary.
@@ -84,4 +88,4 @@ npm run build
 docker compose config --quiet
 ```
 
-The tests cover the end-to-end conversation, unsupported language selection, mixed-language replies, invalid and empty input, speech failure recovery, missing rules, correction and confirmation, and receipt retrieval over real HTTP. For a clean container check, run `docker compose build --no-cache` followed by `docker compose up --build`, then open the page on port 3000 and walk through the guided demo.
+The 14 automated tests cover the end-to-end conversation, unsupported language selection, mixed-language replies, invalid and empty input, speech failure recovery, missing rules, correction and confirmation, and receipt retrieval over real HTTP. For a clean container check, run `docker compose build --no-cache` followed by `docker compose up --build`, then open the page on port 3000 and walk through the guided demo.
