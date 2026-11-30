@@ -1,0 +1,50 @@
+name: RationSaathi build and Docker smoke test
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check out public source
+        uses: actions/checkout@v4
+      - name: Install Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Type-check
+        run: npm run typecheck
+      - name: Test conversation and API
+        run: npm test
+      - name: Build frontend
+        run: npm run build
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
+      - name: Build and start without secrets
+        run: |
+          docker compose up -d --build
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/api/health >/dev/null && curl -fsS http://127.0.0.1:3000/ | grep -q "Voice complaint desk"; then
+              echo "RationSaathi UI and API available on port 3000"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "App failed Docker smoke test"
+          exit 1
+      - name: Print service logs if necessary
+        if: failure()
+        run: docker compose logs --tail 80
+      - name: Stop containers
+        if: always()
+        run: docker compose down
