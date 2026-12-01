@@ -28,6 +28,7 @@ export const en = {
   readyLabel: 'Ready to connect', listeningLabel: 'Listening', speakingLabel: 'Speaking',
   workingLabel: 'Processing', confirmLabel: 'Awaiting confirmation', savingLabel: 'Saving',
   savedLabel: 'Complaint saved', endedLabel: 'Call ended', yourTurnLabel: 'Your turn',
+  typedTurnLabel: 'Your reply', sampleTurnLabel: 'Sample replies',
   micMuted: 'Your microphone is muted.',
 };
 
@@ -63,6 +64,7 @@ const hi: Messages = {
   readyLabel: 'कॉल के लिए तैयार', listeningLabel: 'सुन रहे हैं', speakingLabel: 'बोल रहे हैं',
   workingLabel: 'जाँच रहे हैं', confirmLabel: 'पुष्टि की प्रतीक्षा', savingLabel: 'सहेज रहे हैं',
   savedLabel: 'शिकायत सहेजी गई', endedLabel: 'कॉल ख़त्म', yourTurnLabel: 'अब आप बोलें',
+  typedTurnLabel: 'आपका जवाब', sampleTurnLabel: 'नमूना जवाब',
   micMuted: 'आपका माइक बंद है।',
 };
 
@@ -96,6 +98,7 @@ const kn: Messages = {
   readyLabel: 'ಕರೆಗೆ ಸಿದ್ಧ', listeningLabel: 'ಕೇಳುತ್ತಿದ್ದೇನೆ', speakingLabel: 'ಮಾತನಾಡುತ್ತಿದ್ದೇನೆ',
   workingLabel: 'ಪರಿಶೀಲನೆ', confirmLabel: 'ದೃಢೀಕರಣ ಬೇಕು', savingLabel: 'ಉಳಿಸಲಾಗುತ್ತಿದೆ',
   savedLabel: 'ದೂರು ಉಳಿಸಲಾಗಿದೆ', endedLabel: 'ಕರೆ ಮುಗಿದಿದೆ', yourTurnLabel: 'ಈಗ ನೀವು ಹೇಳಿ',
+  typedTurnLabel: 'ನಿಮ್ಮ ಉತ್ತರ', sampleTurnLabel: 'ಮಾದರಿ ಉತ್ತರಗಳು',
   micMuted: 'ನಿಮ್ಮ ಮೈಕ್ ಮ್ಯೂಟ್ ಆಗಿದೆ.',
 };
 
@@ -129,6 +132,7 @@ const ta: Messages = {
   readyLabel: 'அழைப்புக்குத் தயார்', listeningLabel: 'கேட்கிறேன்', speakingLabel: 'பேசுகிறேன்',
   workingLabel: 'சரிபார்க்கிறேன்', confirmLabel: 'உறுதிப்படுத்தவும்', savingLabel: 'சேமிக்கிறேன்',
   savedLabel: 'புகார் சேமிக்கப்பட்டது', endedLabel: 'அழைப்பு முடிந்தது', yourTurnLabel: 'இப்போது பேசுங்கள்',
+  typedTurnLabel: 'உங்கள் பதில்', sampleTurnLabel: 'மாதிரி பதில்கள்',
   micMuted: 'உங்கள் மைக் முடக்கப்பட்டுள்ளது.',
 };
 
@@ -162,6 +166,7 @@ const te: Messages = {
   readyLabel: 'కాల్‌కు సిద్ధం', listeningLabel: 'వింటున్నాను', speakingLabel: 'మాట్లాడుతున్నాను',
   workingLabel: 'పరిశీలిస్తున్నాను', confirmLabel: 'నిర్ధారించండి', savingLabel: 'సేవ్ చేస్తున్నాను',
   savedLabel: 'ఫిర్యాదు సేవ్ అయింది', endedLabel: 'కాల్ ముగిసింది', yourTurnLabel: 'ఇప్పుడు మాట్లాడండి',
+  typedTurnLabel: 'మీ జవాబు', sampleTurnLabel: 'నమూనా జవాబులు',
   micMuted: 'మీ మైక్ మ్యూట్ అయింది.',
 };
 

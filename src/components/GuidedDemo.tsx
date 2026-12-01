@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { districts } from '../../shared/domain.ts';
 import type { Call } from '../conversation/machine.ts';
 import { Icon } from './Icon.tsx';
@@ -55,16 +56,29 @@ function choices(call: Call): Choice[] {
 
 export function GuidedDemo({ call, select }: { call: Call; select: (reply: string) => void }) {
   const next = choices(call);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const firstOption = useRef<HTMLButtonElement>(null);
+  const advanceFocus = useRef(false);
+  useEffect(() => heading.current?.focus(), []);
+  useEffect(() => {
+    if (advanceFocus.current && next.length) {
+      firstOption.current?.focus();
+      advanceFocus.current = false;
+    }
+  }, [call.turn, next.length]);
+
   return (
-    <section className="panel guided-panel" aria-labelledby="guide-title">
+    <section className="guided-panel reply-block" aria-labelledby="guide-title">
       <div className="panel-heading">
-        <span className="panel-icon"><Icon name="play_arrow" /></span>
-        <h2 id="guide-title">Guided demo</h2>
+        <h3 ref={heading} tabIndex={-1} id="guide-title">Guided demo</h3>
         <span className="panel-tag">Microphone off</span>
       </div>
       <p>Choose sample replies to try the call. The subtitles label each sample reply.</p>
       {next.length > 0 && <div className="guided-choices">
-        {next.map(choice => <button type="button" key={choice.reply} onClick={() => select(choice.reply)}>{choice.label}</button>)}
+        {next.map((choice, index) => <button type="button" key={choice.reply} ref={index === 0 ? firstOption : undefined}
+          onClick={() => { advanceFocus.current = true; select(choice.reply); }}>
+          {choice.label}<Icon name="arrow_forward" />
+        </button>)}
       </div>}
     </section>
   );
